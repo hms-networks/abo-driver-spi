@@ -30,11 +30,11 @@ extern "C" {
 *******************************************************************************/
 
 #define ABO_SPI_DRIVER_VERSION_MAJOR 0u
-#define ABO_SPI_DRIVER_VERSION_MINOR 1u
+#define ABO_SPI_DRIVER_VERSION_MINOR 2u
 #define ABO_SPI_DRIVER_VERSION_PATCH 0u
 
 /** @brief The version as text. */
-#define ABO_SPI_DRIVER_VERSION "0.1.0"
+#define ABO_SPI_DRIVER_VERSION "0.2.0"
 
 /*******************************************************************************
 ** What the generated accessors need
