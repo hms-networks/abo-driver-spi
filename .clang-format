@@ -13,7 +13,6 @@ AlignConsecutiveAssignments:
   AcrossComments: true
 AlignConsecutiveMacros:
   Enabled: true
-  AlignFunctionDeclarations: true
   AcrossComments: true
 BreakAfterReturnType: Automatic
 ColumnLimit: 120

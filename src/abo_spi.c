@@ -10,11 +10,10 @@
  * Description: The cycle: build, exchange, check, publish
  */
 
-#include <string.h>
-
 #include "abo_spi.h"
 #include "abo_spi_channel.h"
 #include "abo_spi_frame.h"
+#include "abo_spi_platform.h"
 
 /*******************************************************************************
 ** Constants
@@ -278,7 +277,7 @@ static void BuildTxFrame(ABO_SPI_Handle_t* handle)
 {
    uint8_t index;
 
-   memcpy(handle->wireTx, handle->fromHost, ABO_SPI_FRAME_LENGTH);
+   ABO_PORT_COPY_MEMORY(handle->wireTx, handle->fromHost, ABO_SPI_FRAME_LENGTH);
 
    handle->txSequence = (uint8_t)(handle->txSequence + 1u);
    abo_spi_FrameWriteHeader(handle->wireTx, ABO_SPI_LAYOUT_ID, handle->txSequence);
@@ -405,7 +404,7 @@ static void Publish(ABO_SPI_Handle_t* handle)
    bool firstFrame = !handle->accepted;
    uint8_t index;
 
-   memcpy(handle->toHost, handle->wireRx, ABO_SPI_FRAME_LENGTH);
+   ABO_PORT_COPY_MEMORY(handle->toHost, handle->wireRx, ABO_SPI_FRAME_LENGTH);
 
    handle->rxSequence = abo_spi_FrameSequence(handle->wireRx);
    handle->rxSequenceValid = true;
@@ -436,6 +435,16 @@ uint8_t* ABO_SPI_FromHostImage(struct ABO_SPI_Handle* handle)
    return handle->fromHost;
 }
 
+const uint8_t* ABO_SPI_WireToHost(const struct ABO_SPI_Handle* handle)
+{
+   return handle->wireRx;
+}
+
+const uint8_t* ABO_SPI_WireFromHost(const struct ABO_SPI_Handle* handle)
+{
+   return handle->wireTx;
+}
+
 ABO_SPI_Result_t ABO_SPI_Init(ABO_SPI_Handle_t* handle, const ABO_SPI_Port_t* port)
 {
    if ((handle == NULL) || (port == NULL) || (port->transfer == NULL) || (port->nowUs == NULL))
@@ -443,7 +452,7 @@ ABO_SPI_Result_t ABO_SPI_Init(ABO_SPI_Handle_t* handle, const ABO_SPI_Port_t* po
       return ABO_SPI_ERR_ARGUMENT;
    }
 
-   memset(handle, 0, sizeof *handle);
+   ABO_PORT_SET_MEMORY(handle, 0, sizeof *handle);
    handle->port = *port;
 
    abo_spi_ChannelInit(handle);
@@ -462,7 +471,7 @@ ABO_SPI_Result_t ABO_SPI_RunCycle(ABO_SPI_Handle_t* handle)
       return ABO_SPI_ERR_ARGUMENT;
    }
 
-   now = handle->port.nowUs(handle->port.ctx);
+   now = handle->port.nowUs(handle->port.context);
 
    if (UsUntilDue(handle, now) != 0u)
    {
@@ -475,9 +484,9 @@ ABO_SPI_Result_t ABO_SPI_RunCycle(ABO_SPI_Handle_t* handle)
 
    AdvanceSchedule(handle, now);
 
-   exchanged = handle->port.transfer(handle->port.ctx, handle->wireTx, handle->wireRx,
+   exchanged = handle->port.transfer(handle->port.context, handle->wireTx, handle->wireRx,
                                      (uint16_t)ABO_SPI_FRAME_LENGTH, ABO_SPI_TRANSFER_TIMEOUT_US);
-   handle->transferEndedUs = handle->port.nowUs(handle->port.ctx);
+   handle->transferEndedUs = handle->port.nowUs(handle->port.context);
 
    NoteSilence(handle);
 
@@ -510,7 +519,7 @@ uint32_t ABO_SPI_UsUntilDue(const ABO_SPI_Handle_t* handle)
       return 0u;
    }
 
-   return UsUntilDue(handle, handle->port.nowUs(handle->port.ctx));
+   return UsUntilDue(handle, handle->port.nowUs(handle->port.context));
 }
 
 bool ABO_SPI_IsOnline(const ABO_SPI_Handle_t* handle)
@@ -520,7 +529,7 @@ bool ABO_SPI_IsOnline(const ABO_SPI_Handle_t* handle)
       return false;
    }
 
-   return handle->accepted && !IsLostAt(handle, handle->port.nowUs(handle->port.ctx));
+   return handle->accepted && !IsLostAt(handle, handle->port.nowUs(handle->port.context));
 }
 
 uint32_t ABO_SPI_Counter(const ABO_SPI_Handle_t* handle, ABO_SPI_Counter_t which)

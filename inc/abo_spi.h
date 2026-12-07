@@ -65,6 +65,13 @@ const uint8_t* ABO_SPI_ToHostImage(const struct ABO_SPI_Handle* handle);
 uint8_t* ABO_SPI_FromHostImage(struct ABO_SPI_Handle* handle);
 
 /**
+ * @brief The raw frames of the last transfer, received and sent, accepted or not. For diagnostics.
+ * @param handle Must not be NULL; see above.
+ */
+const uint8_t* ABO_SPI_WireToHost(const struct ABO_SPI_Handle* handle);
+const uint8_t* ABO_SPI_WireFromHost(const struct ABO_SPI_Handle* handle);
+
+/**
  * @name Byte-at-a-time value access
  * Rd/Wr, then the type, then the byte order on the wire (Le/Be). Any alignment, any host byte order.
  * @{
@@ -139,7 +146,29 @@ void ABO_SPI_ChannelSetConsumerGood(struct ABO_SPI_Handle* handle, uint8_t index
 ** The configuration
 *******************************************************************************/
 
+#ifdef __cplusplus
+} /* extern "C" */
+#endif
+
 #include "abo_spi_config.h"
+
+/*
+** The project's settings, e.g. ABO_SPI_WIRE_ALIGN, from the header that
+** ABO_SPI_SETTINGS_FILE names. The header needs an include guard.
+*/
+#ifdef ABO_SPI_SETTINGS_FILE
+#include ABO_SPI_SETTINGS_FILE
+
+/*
+** A file built without the settings does not link with the driver built with
+** them: the handle's size depends on them.
+*/
+#define ABO_SPI_Init ABO_SPI_InitWithSettings
+#endif
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 #if ABO_SPI_HEADER_SCHEMA != 1
 #error "abo_spi_config.h is a header schema this driver does not accept - update the driver."
@@ -178,10 +207,12 @@ typedef char abo_spi_double_is_eight_bytes[(sizeof(double) == 8u) ? 1 : -1];
 ** Constants
 *******************************************************************************/
 
-/** @brief Shortest gap between two transfers, in microseconds. A constant of the frame protocol. */
-#ifndef ABO_SPI_MIN_GAP_US
-#define ABO_SPI_MIN_GAP_US 50u
+#ifdef ABO_SPI_MIN_GAP_US
+#error "ABO_SPI_MIN_GAP_US is a constant of the frame protocol, not a setting: remove its definition."
 #endif
+
+/** @brief Shortest gap between two transfers, in microseconds. A constant of the frame protocol. */
+#define ABO_SPI_MIN_GAP_US 50u
 
 /**
  * @brief How early a cycle may start, in microseconds, so that a timer tick
@@ -207,7 +238,8 @@ typedef char abo_spi_double_is_eight_bytes[(sizeof(double) == 8u) ? 1 : -1];
  * @brief The compiler's alignment attribute for the wire buffers.
  *
  * `__GNUC__` covers GCC, Clang and ARM Compiler 6, `__CC_ARM` ARM Compiler 5,
- * and `_Alignas` every C11 compiler. Any other compiler stops the build until
+ * `_MSC_VER` MSVC, `_Alignas` every C11 compiler and `alignas` every C++11
+ * compiler. Any other compiler stops the build until
  * this macro is defined: as that compiler's alignment attribute for a port that
  * transfers by DMA on a host with a data cache, or empty for any other port,
  * which needs no alignment.
@@ -219,6 +251,8 @@ typedef char abo_spi_double_is_eight_bytes[(sizeof(double) == 8u) ? 1 : -1];
 #define ABO_SPI_WIRE_ALIGN __declspec(align(ABO_SPI_WIRE_ALIGN_BYTES))
 #elif defined(__STDC_VERSION__) && (__STDC_VERSION__ >= 201112L)
 #define ABO_SPI_WIRE_ALIGN _Alignas(ABO_SPI_WIRE_ALIGN_BYTES)
+#elif defined(__cplusplus) && (__cplusplus >= 201103L)
+#define ABO_SPI_WIRE_ALIGN alignas(ABO_SPI_WIRE_ALIGN_BYTES)
 #else
 #error "abo_spi.h cannot align the wire buffers on this compiler: define ABO_SPI_WIRE_ALIGN (empty without DMA)."
 #endif
@@ -234,11 +268,7 @@ typedef char abo_spi_double_is_eight_bytes[(sizeof(double) == 8u) ? 1 : -1];
 #error "abo_spi_config.h states a frame that cannot be clocked within its cycle time."
 #endif
 
-/** @brief The slowest SPI clock, in hertz, that still fits the frame and the gap in the cycle. */
-/*
-** Rounded up, not down: this is the slowest clock that still fits, and the
-** integer division would otherwise name one a hair too slow to fit.
-*/
+/** @brief The slowest SPI clock, in hertz, that still fits the frame and the gap in the cycle. Rounded up. */
 #define ABO_SPI_MIN_FREQUENCY_HZ                                                                                     \
    ((uint32_t)((((uint64_t)(ABO_SPI_FRAME_LENGTH) * 8000000u)                                                        \
                 + ((ABO_SPI_CYCLE_TIME_US) - (ABO_SPI_MIN_GAP_US)) - 1u) /                                           \
@@ -260,15 +290,15 @@ typedef char abo_spi_double_is_eight_bytes[(sizeof(double) == 8u) ? 1 : -1];
  */
 typedef enum ABO_SPI_Result
 {
-   ABO_SPI_OK = 0,             /**< A frame was accepted and published. */
-   ABO_SPI_NOT_DUE = 1,        /**< The cycle time or the gap has not elapsed. Not an error. */
-   ABO_SPI_ERR_TRANSFER = 2,   /**< The port reported failure. Nothing was exchanged. */
-   ABO_SPI_ERR_SHORT_FRAME = 3,/**< The port exchanged a number of bytes that is not the frame length. */
-   ABO_SPI_ERR_LAYOUT = 4,     /**< Layout ID mismatch: this header and the device's configuration differ. */
-   ABO_SPI_ERR_CRC = 5,        /**< CRC mismatch. */
-   ABO_SPI_REPEATED = 6,       /**< The device re-sent the frame it last composed. Not an error. */
-   ABO_SPI_ERR_IDLE = 7,       /**< Layout ID read as 0x0000 or 0xFFFF: nobody is driving the bus. */
-   ABO_SPI_ERR_ARGUMENT = 8    /**< A null handle, or a port without its two callbacks. */
+   ABO_SPI_OK = 0,              /**< A frame was accepted and published. */
+   ABO_SPI_NOT_DUE = 1,         /**< The cycle time or the gap has not elapsed. Not an error. */
+   ABO_SPI_ERR_TRANSFER = 2,    /**< The port reported failure. Nothing was exchanged. */
+   ABO_SPI_ERR_SHORT_FRAME = 3, /**< The port exchanged a number of bytes that is not the frame length. */
+   ABO_SPI_ERR_LAYOUT = 4,      /**< Layout ID mismatch: this header and the device's configuration differ. */
+   ABO_SPI_ERR_CRC = 5,         /**< CRC mismatch. */
+   ABO_SPI_REPEATED = 6,        /**< The device re-sent the frame it last composed. Not an error. */
+   ABO_SPI_ERR_IDLE = 7,        /**< Layout ID read as 0x0000 or 0xFFFF: nobody is driving the bus. */
+   ABO_SPI_ERR_ARGUMENT = 8     /**< A null handle, or a port without its two callbacks. */
 } ABO_SPI_Result_t;
 
 /** @brief The counters a support case is diagnosed from. */
@@ -304,13 +334,13 @@ typedef struct ABO_SPI_Port
     *
     * @return The number of bytes exchanged, or a negative value on failure.
     */
-   int32_t (*transfer)(void* ctx, const uint8_t* tx, uint8_t* rx, uint16_t length, uint32_t timeoutUs);
+   int32_t (*transfer)(void* context, const uint8_t* tx, uint8_t* rx, uint16_t length, uint32_t timeoutUs);
 
    /** @brief A free-running microsecond counter. It may wrap. */
-   uint32_t (*nowUs)(void* ctx);
+   uint32_t (*nowUs)(void* context);
 
    /** @brief Passed back to both callbacks. */
-   void* ctx;
+   void* context;
 } ABO_SPI_Port_t;
 
 /** @brief What the driver keeps for one channel. */
@@ -340,9 +370,14 @@ typedef struct ABO_SPI_ChannelState
  * one - and even there the answer may be a cycle old. Anywhere else, ask from
  * the context that calls RunCycle.
  */
+#if defined(_MSC_VER)
+#pragma warning(push)
+#pragma warning(disable : 4324) /* Structure padded for the wire buffers' alignment. */
+#endif
+
 struct ABO_SPI_Handle
 {
-   ABO_SPI_Port_t port;                /**< The callbacks, copied at Init. */
+   ABO_SPI_Port_t port;                  /**< The callbacks, copied at Init. */
    uint32_t counters[ABO_SPI_COUNTER_COUNT];
    uint32_t transferEndedUs;             /**< nowUs when the last transfer ended, for the gap. */
    uint32_t cycleStartedUs;              /**< nowUs when the last transfer started, for the cycle time. */
@@ -369,6 +404,10 @@ struct ABO_SPI_Handle
    ABO_SPI_WIRE_ALIGN uint8_t wireTx[ABO_SPI_FRAME_LENGTH]; /**< The frame being sent; not written during a transfer. */
    ABO_SPI_WIRE_ALIGN uint8_t wireRx[ABO_SPI_FRAME_LENGTH]; /**< What the last transfer brought in, accepted or not. */
 };
+
+#if defined(_MSC_VER)
+#pragma warning(pop)
+#endif
 
 /** @brief One link to one device. */
 typedef struct ABO_SPI_Handle ABO_SPI_Handle_t;

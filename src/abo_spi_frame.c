@@ -11,19 +11,52 @@
  */
 
 #include "abo_spi_frame.h"
-
-/*******************************************************************************
-** Constants
-*******************************************************************************/
+#include "abo_spi_platform.h"
 
 /*
 ** CRC-16/CCITT-FALSE: polynomial 0x1021, initial value 0xFFFF, no reflection
-** and no final XOR. A nibble table: 32 bytes rather than 512, at two lookups
-** per byte.
+** and no final XOR. The project may give its own, e.g. from a CRC unit.
 */
+#ifndef ABO_PORT_CALCULATE_CRC16
+
+/*******************************************************************************
+** Private data
+*******************************************************************************/
+
+/* One entry per nibble, two lookups per byte. */
 static const uint16_t abo_spi_crcNibble[16] = { 0x0000u, 0x1021u, 0x2042u, 0x3063u, 0x4084u, 0x50A5u,
                                                 0x60C6u, 0x70E7u, 0x8108u, 0x9129u, 0xA14Au, 0xB16Bu,
                                                 0xC18Cu, 0xD1ADu, 0xE1CEu, 0xF1EFu };
+
+/*******************************************************************************
+** Private services
+*******************************************************************************/
+
+/*------------------------------------------------------------------------------
+** Continues the CRC over data; crc is 0xFFFF to start.
+**------------------------------------------------------------------------------
+*/
+static uint16_t CalculateCrc16(uint16_t crc, const uint8_t* data, uint16_t length)
+{
+   uint16_t i;
+
+   for (i = 0u; i < length; i++)
+   {
+      unsigned int byte = data[i];
+      unsigned int high = (((unsigned int)crc >> 12) ^ (byte >> 4)) & 0x0Fu;
+      unsigned int low;
+
+      crc = (uint16_t)((crc << 4) ^ abo_spi_crcNibble[high]);
+      low = (((unsigned int)crc >> 12) ^ byte) & 0x0Fu;
+      crc = (uint16_t)((crc << 4) ^ abo_spi_crcNibble[low]);
+   }
+
+   return crc;
+}
+
+#define ABO_PORT_CALCULATE_CRC16(crc, data, length) CalculateCrc16((crc), (data), (length))
+
+#endif
 
 /*******************************************************************************
 ** Public services
@@ -53,22 +86,7 @@ bool abo_spi_FrameIsLayoutIdIdle(uint16_t layoutId)
 
 uint16_t abo_spi_FrameCrc(const uint8_t* frame, uint16_t length)
 {
-   uint16_t covered = (uint16_t)(length - ABO_SPI_CRC_SIZE);
-   uint16_t crc = 0xFFFFu;
-   uint16_t i;
-
-   for (i = 0u; i < covered; i++)
-   {
-      unsigned int byte = frame[i];
-      unsigned int high = (((unsigned int)crc >> 12) ^ (byte >> 4)) & 0x0Fu;
-      unsigned int low;
-
-      crc = (uint16_t)((crc << 4) ^ abo_spi_crcNibble[high]);
-      low = (((unsigned int)crc >> 12) ^ byte) & 0x0Fu;
-      crc = (uint16_t)((crc << 4) ^ abo_spi_crcNibble[low]);
-   }
-
-   return crc;
+   return ABO_PORT_CALCULATE_CRC16(0xFFFFu, frame, (uint16_t)(length - ABO_SPI_CRC_SIZE));
 }
 
 void abo_spi_FrameAppendCrc(uint8_t* frame, uint16_t length)
