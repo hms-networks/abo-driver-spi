@@ -207,10 +207,6 @@ typedef char abo_spi_double_is_eight_bytes[(sizeof(double) == 8u) ? 1 : -1];
 ** Constants
 *******************************************************************************/
 
-#ifdef ABO_SPI_MIN_GAP_US
-#error "ABO_SPI_MIN_GAP_US is a constant of the frame protocol, not a setting: remove its definition."
-#endif
-
 /** @brief Shortest gap between two transfers, in microseconds. A constant of the frame protocol. */
 #define ABO_SPI_MIN_GAP_US 50u
 

@@ -425,7 +425,6 @@ Between frames, chip select is released for at least 50 µs.
 | *frame too short*, *more channels than the driver indexes*, *host-loss timeout*, or *lies_in_the_frame* | The header was not produced by Studio. |
 | *abo_spi_float_is_four_bytes*, *abo_spi_double_is_eight_bytes* | Your compiler's `float` or `double` has another size, e.g. AVR-GCC's 4-byte `double`. The configuration uses that type. |
 | *cannot align the wire buffers* | Define `ABO_SPI_WIRE_ALIGN` for your compiler; see [Settings](#settings). |
-| *ABO_SPI_MIN_GAP_US is a constant* | Remove `ABO_SPI_MIN_GAP_US` from your settings header. |
 | *cannot be clocked within its cycle time* | Generate again with a longer cycle time or a smaller frame. |
 
 **The link stops** with an undefined `ABO_SPI_InitWithSettings` or `ABO_SPI_Init`:
