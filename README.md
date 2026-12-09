@@ -171,7 +171,9 @@ of yours, with an include guard, and name that header in
 `ABO_SPI_SETTINGS_FILE`, e.g. `-DABO_SPI_SETTINGS_FILE=\"my_settings.h\"`.
 Define it for every file that includes `abo_spi.h`, the driver's own too: the
 handle's size depends on the settings. With the define, `ABO_SPI_Init` links
-as `ABO_SPI_InitWithSettings`, so a file built without it does not link.
+as `ABO_SPI_InitWithSettings`, so a file that calls `ABO_SPI_Init` without it
+does not link. A file that never calls it is not detected: linking does not
+show that every file has the same settings.
 
 | Setting | Default | Change it when |
 |---|---|---|

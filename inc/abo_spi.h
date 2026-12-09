@@ -160,8 +160,9 @@ void ABO_SPI_ChannelSetConsumerGood(struct ABO_SPI_Handle* handle, uint8_t index
 #include ABO_SPI_SETTINGS_FILE
 
 /*
-** A file built without the settings does not link with the driver built with
-** them: the handle's size depends on them.
+** A file that calls ABO_SPI_Init without the settings does not link with the
+** driver built with them: the handle's size depends on them. A file that never
+** calls it is not detected.
 */
 #define ABO_SPI_Init ABO_SPI_InitWithSettings
 #endif
